@@ -2184,7 +2184,7 @@ app.get("/api/schedule/room-check", authMiddleware, async (req, res) => {
 app.get("/api/accounts-public", async (req, res) => {
   try {
     const r = await db.query(
-      "SELECT login, name, role FROM users WHERE login IS NOT NULL ORDER BY name"
+      "SELECT email AS login, name, role FROM users WHERE is_active IS NOT FALSE ORDER BY name"
     );
     res.json({ accounts: r.rows });
   } catch (e) {
