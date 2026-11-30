@@ -106,7 +106,15 @@ async function main() {
   const existing = await db.query("SELECT email FROM users");
   for (const r of existing.rows) usedEmails.add(r.email);
 
+  // Pre-load existing names to avoid creating duplicate teachers
+  const existingNames = new Set();
+  const existingNamesRes = await db.query("SELECT name FROM users WHERE role='teacher'");
+  for (const r of existingNamesRes.rows) existingNames.add(r.name);
+
   for (const name in idx) {
+    // Skip if teacher with this exact name already exists
+    if (existingNames.has(name)) continue;
+
     const info = idx[name];
     let email = emailFromName(name);
     let suffix = 1;
@@ -138,23 +146,24 @@ async function main() {
 
   let specialCreated = 0, specialUpgraded = 0;
   for (const sh of SPECIAL_HEADS) {
-    const existing = await db.query("SELECT id FROM users WHERE name = $1 LIMIT 1", [sh.name]);
-    if (existing.rows.length > 0) {
+    const role = sh.director ? 'director' : 'head';
+    // Try by login first, then by name
+    let found = await db.query("SELECT id FROM users WHERE email = $1 LIMIT 1", [sh.login]);
+    if (found.rows.length === 0) {
+      found = await db.query("SELECT id FROM users WHERE name = $1 LIMIT 1", [sh.name]);
+    }
+    if (found.rows.length > 0) {
       await db.query(
-        "UPDATE users SET role='head', dept=$1, depts=$2, title=$3 WHERE id=$4",
-        [sh.dept, sh.depts, sh.title || null, existing.rows[0].id]
+        "UPDATE users SET role=$1, email=$2, dept=$3, depts=$4, title=$5 WHERE id=$6",
+        [role, sh.login, sh.dept, sh.depts, sh.title || null, found.rows[0].id]
       );
       specialUpgraded++;
     } else {
-      let login = sh.login;
-      let suffix = 1;
-      while ((await db.query("SELECT 1 FROM users WHERE email = $1", [login])).rowCount > 0) {
-        login = sh.login + suffix++;
-      }
       await db.query(
         `INSERT INTO users (email, name, role, title, dept, depts, password_hash, must_change)
-         VALUES ($1, $2, 'head', $3, $4, $5, $6, TRUE)`,
-        [login, sh.name, sh.title || null, sh.dept, sh.depts, hash]
+         VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE)
+         ON CONFLICT (email) DO UPDATE SET role=$3, title=$4, dept=$5, depts=$6`,
+        [sh.login, sh.name, role, sh.title || null, sh.dept, sh.depts, hash]
       );
       specialCreated++;
     }
