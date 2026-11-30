@@ -2321,30 +2321,31 @@ async function ensureSpecialHeads() {
   const bcrypt = require("bcryptjs");
   const defaultPwd = process.env.DEFAULT_PASSWORD || "12345";
   const hash = await bcrypt.hash(defaultPwd, 10);
-  let promoted = 0, created = 0;
+  let updated = 0, created = 0;
   for (const sh of SPECIAL_HEADS_BOOTSTRAP) {
-    const ex = await db.query("SELECT id, role FROM users WHERE name = $1 LIMIT 1", [sh.name]);
+    // Always use the configured login — look up by login, not by name.
+    // This avoids accidentally promoting a teacher account that shares the same name.
+    const ex = await db.query("SELECT id, role FROM users WHERE email = $1", [sh.login]);
     if (ex.rows.length > 0) {
+      // Account with this login already exists — ensure it has the right role and fields.
+      const needsUpdate = ex.rows[0].role !== "head" && ex.rows[0].role !== "director";
       await db.query(
-        "UPDATE users SET role='head', dept=$1, depts=$2, title=$3, stage=$4 WHERE id=$5",
-        [sh.dept, sh.depts, sh.title || null, sh.stage || null, ex.rows[0].id]
+        "UPDATE users SET role=CASE WHEN role='director' THEN 'director' ELSE 'head' END, name=$1, dept=$2, depts=$3, title=$4, stage=$5 WHERE id=$6",
+        [sh.name, sh.dept, sh.depts, sh.title || null, sh.stage || null, ex.rows[0].id]
       );
-      promoted++;
+      if (needsUpdate) updated++;
     } else {
-      let login = sh.login;
-      let suffix = 1;
-      while ((await db.query("SELECT 1 FROM users WHERE email = $1", [login])).rowCount > 0) {
-        login = sh.login + suffix++;
-      }
+      // No account with this login — create a fresh head account.
       await db.query(
         `INSERT INTO users (email, name, role, title, dept, depts, stage, password_hash, must_change)
          VALUES ($1, $2, 'head', $3, $4, $5, $6, $7, TRUE)`,
-        [login, sh.name, sh.title || null, sh.dept, sh.depts, sh.stage || null, hash]
+        [sh.login, sh.name, sh.title || null, sh.dept, sh.depts, sh.stage || null, hash]
       );
       created++;
+      console.log(`Special heads: created ${sh.login} (${sh.name})`);
     }
   }
-  if (promoted || created) console.log(`Special heads: ${promoted} promoted, ${created} created.`);
+  if (updated || created) console.log(`Special heads: ${updated} updated, ${created} created.`);
 }
 
 // Normalize a Russian teacher name (whitespace, initial dots)
