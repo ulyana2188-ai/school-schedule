@@ -61,7 +61,7 @@ function authMiddleware(req, res, next) {
 
 async function getUserById(id) {
   const r = await db.query(
-    "SELECT id, email, name, first_name, schedule_name, role, title, dept, depts, subjects, must_change FROM users WHERE id=$1",
+    "SELECT id, email, name, role, title, dept, depts, subjects, must_change, COALESCE(is_active, TRUE) as is_active FROM users WHERE id=$1",
     [id]
   );
   return r.rows[0] || null;
