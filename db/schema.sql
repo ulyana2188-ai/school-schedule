@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS users (
   id            SERIAL PRIMARY KEY,
   email         TEXT UNIQUE NOT NULL,
   name          TEXT NOT NULL,
-  role          TEXT NOT NULL CHECK (role IN ('head','teacher')),
+  role          TEXT NOT NULL CHECK (role IN ('head','teacher','director')),
   title         TEXT,  -- "Директор", "Руководитель отделения", "Администратор отделения", "Учитель", "Координатор" etc.
   dept          TEXT,
   depts         TEXT[] DEFAULT '{}',
@@ -336,4 +336,27 @@ DO $$ BEGIN
     ALTER TABLE replacements ADD COLUMN response_status TEXT DEFAULT 'pending' CHECK (response_status IN ('pending','confirmed','declined'));
     ALTER TABLE replacements ADD COLUMN responded_at TIMESTAMPTZ;
   END IF;
+END $$;
+
+-- Fix role check constraint to allow 'director' (was missing, caused bootstrap crash)
+DO $$
+DECLARE
+  cname TEXT;
+BEGIN
+  SELECT conname INTO cname FROM pg_constraint
+  WHERE conrelid = 'users'::regclass AND contype = 'c' AND conname LIKE '%role%';
+  IF cname IS NOT NULL THEN
+    EXECUTE format('ALTER TABLE users DROP CONSTRAINT %I', cname);
+  END IF;
+  -- Also drop any check constraint that restricts role (find by content)
+  FOR cname IN
+    SELECT conname FROM pg_constraint
+    WHERE conrelid = 'users'::regclass AND contype = 'c'
+    AND pg_get_constraintdef(oid) LIKE '%role%'
+  LOOP
+    EXECUTE format('ALTER TABLE users DROP CONSTRAINT %I', cname);
+  END LOOP;
+  ALTER TABLE users ADD CONSTRAINT users_role_check
+    CHECK (role IN ('head','teacher','director'));
+EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
