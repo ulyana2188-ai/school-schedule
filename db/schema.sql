@@ -338,6 +338,25 @@ DO $$ BEGIN
   END IF;
 END $$;
 
+-- Deduplicate teachers: for each name with multiple records, keep lowest ID, deactivate the rest
+-- Safe to run multiple times (idempotent)
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN
+    SELECT name, MIN(id) as keep_id
+    FROM users
+    WHERE role = 'teacher'
+    GROUP BY name
+    HAVING COUNT(*) > 1
+  LOOP
+    UPDATE users SET is_active = FALSE
+    WHERE name = r.name AND role = 'teacher' AND id != r.keep_id
+      AND COALESCE(is_active, TRUE) = TRUE;
+  END LOOP;
+END $$;
+
 -- Fix role check constraint to allow 'director' (was missing, caused bootstrap crash)
 DO $$
 DECLARE

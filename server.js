@@ -131,7 +131,7 @@ app.get("/api/accounts", authMiddleware, async (req, res) => {
     // Завуч видит только учителей своего отделения
     const myDepts = getAllowedDepts(me);
     r = await db.query(
-      "SELECT id, email, name, role, title, dept, depts, subjects, COALESCE(is_active, TRUE) as is_active FROM users ORDER BY role DESC, name"
+      "SELECT id, email, name, role, title, dept, depts, subjects, COALESCE(is_active, TRUE) as is_active FROM users WHERE is_active IS NOT FALSE ORDER BY role DESC, name"
     );
     r = { rows: r.rows.filter(u => {
       if (u.role === "director") return false; // не показываем директора
@@ -144,7 +144,7 @@ app.get("/api/accounts", authMiddleware, async (req, res) => {
     })};
   } else {
     r = await db.query(
-      "SELECT id, email, name, role, title, dept, depts, subjects, COALESCE(is_active, TRUE) as is_active FROM users ORDER BY role DESC, name"
+      "SELECT id, email, name, role, title, dept, depts, subjects, COALESCE(is_active, TRUE) as is_active FROM users WHERE is_active IS NOT FALSE ORDER BY role DESC, name"
     );
   }
   res.json({ accounts: r.rows });
