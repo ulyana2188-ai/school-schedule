@@ -2330,8 +2330,8 @@ async function ensureSpecialHeads() {
       // Account with this login already exists — ensure it has the right role and fields.
       const needsUpdate = ex.rows[0].role !== "head" && ex.rows[0].role !== "director";
       await db.query(
-        "UPDATE users SET role=CASE WHEN role='director' THEN 'director' ELSE 'head' END, name=$1, dept=$2, depts=$3, title=$4, stage=$5 WHERE id=$6",
-        [sh.name, sh.dept, sh.depts, sh.title || null, sh.stage || null, ex.rows[0].id]
+        "UPDATE users SET role=CASE WHEN role='director' THEN 'director' ELSE 'head' END, name=$1, dept=$2, depts=$3, title=$4, stage=$5, password_hash=$7, must_change=TRUE WHERE id=$6",
+        [sh.name, sh.dept, sh.depts, sh.title || null, sh.stage || null, ex.rows[0].id, hash]
       );
       if (needsUpdate) updated++;
     } else {
