@@ -2180,6 +2180,18 @@ app.get("/api/schedule/room-check", authMiddleware, async (req, res) => {
 });
 
 // === Health ===
+// GET /api/accounts-public — public list of logins (for "forgot my login" feature)
+app.get("/api/accounts-public", async (req, res) => {
+  try {
+    const r = await db.query(
+      "SELECT login, name, role FROM users WHERE login IS NOT NULL ORDER BY name"
+    );
+    res.json({ accounts: r.rows });
+  } catch (e) {
+    res.status(500).json({ error: String(e.message) });
+  }
+});
+
 app.get("/api/health", async (req, res) => {
   try {
     await db.query("SELECT 1");

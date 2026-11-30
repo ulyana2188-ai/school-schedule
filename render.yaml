@@ -3,7 +3,7 @@ services:
     name: intellekt-plus-schedule
     runtime: node
     plan: starter
-    buildCommand: npm install && npm run migrate && node db/migrate-from-neon.js
+    buildCommand: npm install && npm run migrate
     startCommand: npm start
     envVars:
       - key: JWT_SECRET
